@@ -593,7 +593,7 @@ table.t tr.click:hover td{background:var(--surface-2)}
    Later vervangen we de "db"-laag door een echte database.
    ===================================================================== */
 
-const APP_VERSION = '2026-11-05 · 88';
+const APP_VERSION = '2026-11-28 · 89';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -1718,6 +1718,117 @@ function meetingText(m){
   if (open.length){ lines.push('ACTIEPUNTEN'); lines.push(...byItem(open)); lines.push(''); }
   if (done.length){ lines.push('REEDS UITGEVOERD'); done.forEach(x => lines.push(act(x))); }
   return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+/* ---------- Notulen als Word-document (.docx) ----------
+   Zelfde indeling als meetingText (Algemeen, Agenda, Notulen, Actiepunten, Reeds uitgevoerd), met logo, kopjes en de
+   actiepunten in een tabel. De .docx wordt hier zelf gemaakt: een paar XML-bestanden in een zip zonder compressie
+   (Word accepteert dat), zodat er geen extra bibliotheek nodig is. */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = b => { let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+function zipStore(files){   // files: [[naam, Uint8Array of string]] → Blob (zip, methode 0 = opgeslagen)
+  const enc = new TextEncoder(), parts = [], central = []; let off = 0;
+  const le = (n, len) => { const a = new Uint8Array(len); for (let i = 0; i < len; i++) a[i] = (n >>> (8 * i)) & 255; return a; };
+  const cat = arr => { const out = new Uint8Array(arr.reduce((s, a) => s + a.length, 0)); let i = 0; arr.forEach(a => { out.set(a, i); i += a.length; }); return out; };
+  for (const [name, data] of files){
+    const nb = enc.encode(name), db_ = typeof data === 'string' ? enc.encode(data) : data, crc = crc32(db_);
+    const common = [le(20, 2), le(0x0800, 2), le(0, 2), le(0, 2), le(0x21, 2), le(crc, 4), le(db_.length, 4), le(db_.length, 4), le(nb.length, 2), le(0, 2)];
+    const local = cat([le(0x04034b50, 4), ...common, nb, db_]);
+    central.push(cat([le(0x02014b50, 4), le(20, 2), ...common, le(0, 2), le(0, 2), le(0, 2), le(0, 4), le(off, 4), nb]));
+    parts.push(local); off += local.length;
+  }
+  const cd = cat(central);
+  return new Blob([...parts, cd, cat([le(0x06054b50, 4), le(0, 2), le(0, 2), le(files.length, 2), le(files.length, 2), le(cd.length, 4), le(off, 4), le(0, 2)])],
+    { type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+}
+const xmlEsc = t => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function meetingDocx(m, logo){
+  const long = d => fmtDate(d, {weekday:'long', day:'numeric', month:'long', year:'numeric'});
+  const items = agendaOf(m.id), acts = db.actions.filter(x => x.meetingId === m.id);
+  const nextM = nextMeetingAfter(m.date), notulist = leaderById(m.notulist);
+  const run = (t, o = {}) => `<w:r><w:rPr>${o.b ? '<w:b/>' : ''}${o.color ? `<w:color w:val="${o.color}"/>` : ''}${o.sz ? `<w:sz w:val="${o.sz}"/>` : ''}</w:rPr><w:t xml:space="preserve">${xmlEsc(t)}</w:t></w:r>`;
+  const P = (inner, style) => `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ''}${inner}</w:p>`;
+  const H1 = t => P(run(t), 'Kop1'), H2 = t => P(run(t), 'Kop2');
+  const bullet = t => `<w:p><w:pPr><w:pStyle w:val="Opsomming"/></w:pPr>${run('•\t')}${run(t)}</w:p>`;
+  const kv = (k, v) => P(run(k + ': ', { b:true }) + run(v));
+  // keep = bij de volgende regel houden, zodat een kleine tabel niet over twee pagina's valt
+  const cell = (t, o = {}) => `<w:tc><w:tcPr>${o.w ? `<w:tcW w:w="${o.w}" w:type="dxa"/>` : ''}${o.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>` : ''}</w:tcPr><w:p><w:pPr>${o.keep ? '<w:keepNext/>' : ''}<w:spacing w:before="40" w:after="40"/></w:pPr>${run(t, o)}</w:p></w:tc>`;
+  const table = list => `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>${['top','left','bottom','right','insideH','insideV'].map(b => `<w:${b} w:val="single" w:sz="4" w:color="D5DBEA"/>`).join('')}</w:tblBorders>
+      <w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr>
+      <w:tblGrid><w:gridCol w:w="5200"/><w:gridCol w:w="2300"/><w:gridCol w:w="1500"/></w:tblGrid>
+      <w:tr><w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>${cell('Wat', { b:true, color:'FFFFFF', fill:'1D3C9C', w:5200, keep:true })}${cell('Wie', { b:true, color:'FFFFFF', fill:'1D3C9C', w:2300, keep:true })}${cell('Vóór', { b:true, color:'FFFFFF', fill:'1D3C9C', w:1500, keep:true })}</w:tr>
+      ${list.map((x, i) => { const keep = i < list.length - 1 && list.length <= 6;
+        return `<w:tr><w:trPr><w:cantSplit/></w:trPr>${cell(x.text, { w:5200, keep })}${cell(whoNames(x).join(', ') || '–', { w:2300, keep })}${cell(x.due ? fmtDate(x.due, {day:'numeric', month:'short'}) : '–', { w:1500, keep })}</w:tr>`; }).join('')}</w:tbl>${P('')}`;
+  const byItem = list => { const out = []; items.forEach(a => { const l = list.filter(x => x.agendaId === a.id); if (l.length) out.push([a.title, l]); });
+    const loose = list.filter(x => !x.agendaId || !items.some(a => a.id === x.agendaId)); if (loose.length) out.push(['Overig', loose]); return out; };
+  const body = [];
+  if (logo) body.push(`<w:p><w:pPr><w:jc w:val="left"/><w:spacing w:after="120"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="720000" cy="720000"/><wp:docPr id="1" name="Logo"/>
+    <a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">
+    <pic:nvPicPr><pic:cNvPr id="1" name="logo.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rLogo"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>
+    <pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="720000" cy="720000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`);
+  body.push(P(run('Notulen kinderkerk'), 'Titel'), P(run(`${meetingKindLabel(m.kind)} · ${long(m.date)}`, { color:'5D667A' })));
+  body.push(H1('Algemeen'), kv('Datum', long(m.date)));
+  if (notulist) body.push(kv('Notulist', notulist.name));
+  if (nextM) body.push(kv('Volgende meeting', `${long(nextM.date)} (${meetingKindLabel(nextM.kind).toLowerCase()})`));
+  if (items.length){ body.push(H1('Agenda')); items.forEach((a, i) => body.push(P(run(`${i + 1}.  `, { b:true, color:'1D3C9C' }) + run(a.title), 'Opsomming'))); }
+  const withNotes = items.filter(a => a.notes);
+  if (withNotes.length){ body.push(H1('Notulen')); withNotes.forEach(a => { body.push(H2(a.title)); a.notes.split('\n').map(l => l.trim()).filter(Boolean).forEach(l => body.push(bullet(l.replace(/^[-•*]\s*/, '')))); }); }
+  const open = acts.filter(x => !x.done), done = acts.filter(x => x.done);
+  if (open.length){ body.push(H1('Actiepunten')); byItem(open).forEach(([t, l]) => body.push(H2(t), table(l))); }
+  if (done.length){ body.push(H1('Reeds uitgevoerd')); body.push(table(done)); }
+  const doc = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>
+${body.join('\n')}
+<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+  const font = '<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/>';
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+<w:docDefaults><w:rPrDefault><w:rPr>${font}<w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="nl-NL"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="80" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
+<w:style w:type="paragraph" w:default="1" w:styleId="Standaard"><w:name w:val="Normal"/><w:qFormat/></w:style>
+<w:style w:type="paragraph" w:styleId="Titel"><w:name w:val="Title"/><w:basedOn w:val="Standaard"/><w:qFormat/><w:pPr><w:spacing w:after="40"/></w:pPr><w:rPr><w:b/><w:color w:val="1D3C9C"/><w:sz w:val="40"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Kop1"><w:name w:val="heading 1"/><w:basedOn w:val="Standaard"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="320" w:after="100"/><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="2" w:color="1D3C9C"/></w:pBdr><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:color w:val="1D3C9C"/><w:sz w:val="28"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Kop2"><w:name w:val="heading 2"/><w:basedOn w:val="Standaard"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="180" w:after="60"/><w:outlineLvl w:val="1"/></w:pPr><w:rPr><w:b/><w:sz w:val="23"/></w:rPr></w:style>
+<w:style w:type="paragraph" w:styleId="Opsomming"><w:name w:val="List Paragraph"/><w:basedOn w:val="Standaard"/><w:pPr><w:tabs><w:tab w:val="left" w:pos="360"/></w:tabs><w:spacing w:after="40"/><w:ind w:left="360" w:hanging="360"/></w:pPr></w:style>
+</w:styles>`;
+  const files = [
+    ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>
+<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`],
+    ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`],
+    ['docProps/core.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>Notulen kinderkerk ${xmlEsc(m.date)}</dc:title><dc:creator>Kinderkerk De Deur</dc:creator></cp:coreProperties>`],
+    ['word/_rels/document.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${logo ? '<Relationship Id="rLogo" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/logo.png"/>' : ''}</Relationships>`],
+    ['word/document.xml', doc], ['word/styles.xml', styles],
+  ];
+  if (logo) files.push(['word/media/logo.png', logo]);
+  return zipStore(files);
+}
+const notulenFileName = m => `Notulen kinderkerk ${m.date.split('-').reverse().join('-')}.docx`;
+async function logoBytes(){ try { const r = await fetch('logo-192.png'); return r.ok ? new Uint8Array(await r.arrayBuffer()) : null; } catch(e){ return null; } }
+/* Delen: eerst kiezen. Het Word-bestand wordt alvast gemaakt zodra het venster opent, zodat "Word-document" direct
+   het deelvenster kan openen (de iPhone staat dat alleen toe direct na een tik). */
+async function openShareMeeting(m){
+  readyFile = null;
+  const share = !!navigator.share;
+  openModal(`
+    <div class="modal-head"><div><h2>Notulen delen</h2><span class="muted">${meetingKindLabel(m.kind)} · ${fmtDate(m.date, {day:'numeric', month:'long'})}</span></div>
+      <button class="icon-btn" data-action="closeModal">${icon('x')}</button></div>
+    <div class="modal-body">
+      <button class="btn btn-primary btn-block" data-action="shareDocx" data-id="${m.id}" id="docx-btn" disabled>📄 Word-document${share ? ' delen' : ''}</button>
+      <a class="btn btn-outline btn-block" style="margin-top:10px" id="docx-dl" hidden download="${esc(notulenFileName(m))}">${icon('download')} Downloaden</a>
+      <button class="btn btn-outline btn-block" style="margin-top:10px" data-action="shareMeetingText" data-id="${m.id}">💬 Als tekst (WhatsApp)</button>
+      <p class="muted" style="font-size:13.5px;margin:12px 0 0">Het Word-document heeft het logo, kopjes en de actiepunten in een tabel. Je kunt het in WhatsApp als bestand sturen.</p>
+    </div>`);
+  const blob = meetingDocx(m, await logoBytes());
+  readyFile = new File([blob], notulenFileName(m), { type:blob.type });
+  if (readyUrl) URL.revokeObjectURL(readyUrl);
+  readyUrl = URL.createObjectURL(readyFile);
+  const btn = $('#docx-btn'), dl = $('#docx-dl'); if (!btn) return;
+  btn.disabled = false;
+  if (dl){ dl.href = readyUrl; dl.hidden = false; }
+  if (!navigator.canShare?.({ files:[readyFile] })){ btn.remove(); dl?.classList.replace('btn-outline', 'btn-primary'); if (dl) dl.innerHTML = `📄 Word-document downloaden`; }
 }
 /* Eerstvolgende vergadering na een datum (opgeslagen, of week 7 van een periode) */
 function nextMeetingAfter(date){
@@ -3494,10 +3605,16 @@ const actions = {
     db.actions.forEach(x => { if (x.meetingId === m.id){ x.meetingId = null; x.agendaId = null; } });
     drop('meetings', { id:m.id }); save(); location.hash = '#/vergadering';
   },
-  shareMeeting: async d => {
+  shareMeeting: d => { const m = db.meetings.find(x => x.id === d.id); if (m) openShareMeeting(m); },
+  shareDocx: async () => {
+    if (!readyFile) return;
+    try { await navigator.share({ files:[readyFile], title:readyFile.name }); closeModal(); }
+    catch(e){ if (e.name !== 'AbortError') toast('Delen lukte niet. Probeer Downloaden.'); }
+  },
+  shareMeetingText: async d => {
     const m = db.meetings.find(x => x.id === d.id); if (!m) return;
     const text = meetingText(m);
-    if (navigator.share){ try { await navigator.share({ title:meetingKindLabel(m.kind), text }); return; } catch(e){ if (e.name === 'AbortError') return; } }
+    if (navigator.share){ try { await navigator.share({ title:meetingKindLabel(m.kind), text }); closeModal(); return; } catch(e){ if (e.name === 'AbortError') return; } }
     try { await navigator.clipboard.writeText(text); toast('Notulen gekopieerd'); } catch(e){ toast('Kopiëren lukte niet'); }
   },
   homePart: (d, el) => {

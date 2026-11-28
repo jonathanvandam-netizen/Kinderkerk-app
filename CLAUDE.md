@@ -155,7 +155,9 @@ periode voor bovenbouw een eigen thema heeft). Echte stand: periode "Scheppingsv
 (18-10 = week 2, 22-11 = week 7 met grote vergadering; de vorige vergadering was klein). De demodata volgt dit.
 Vergadering (eigen knop in de menubalk, `#/vergadering`; bewust niet op Home): volgende vergadering = week 7 van de periode (of zelf gepland), agendapunten
 vooraf (iedereen), pagina `#/vergadering/<id>` met notulen per agendapunt (autosave), actiepunten (wat/wie/vóór,
-afvinken; open actiepunten op het overzicht; over de vóór-datum = `isLate`: rood vlak + "⚠️ Te laat", kop "· N te laat", bovenaan door `byDue`), eerdere vergaderingen, Delen = notulen als tekst (WhatsApp/mail).
+afvinken; open actiepunten op het overzicht; over de vóór-datum = `isLate`: rood vlak + "⚠️ Te laat", kop "· N te laat", bovenaan door `byDue`), eerdere vergaderingen, Delen = keuze (`openShareMeeting`): **Word-document** (versie 89, `meetingDocx`: logo,
+kopjes, actiepunten in tabellen; zelfgemaakte .docx via `zipStore` zonder compressie, geen bibliotheek; wordt al gemaakt als het venster
+opent zodat de iPhone direct kan delen; getest met python-docx en LibreOffice) of **Als tekst** (WhatsApp/mail, `meetingText`).
 Agendapunten verplaatsen met pijltjes omhoog/omlaag (overzicht én vergaderpagina, `moveAgenda` nummert `sort` opnieuw); sinds versie 78
 staan pijltjes en prullenbak pas in beeld na de knop "Aanpassen" (`state.agEdit`, `agTools`).
 Tabellen `meetings`, `agenda_items`, `actions`. Schrijfacties naar Supabase gaan via een wachtrij (volgorde blijft).
