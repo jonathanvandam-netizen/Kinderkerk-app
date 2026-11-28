@@ -593,7 +593,7 @@ table.t tr.click:hover td{background:var(--surface-2)}
    Later vervangen we de "db"-laag door een echte database.
    ===================================================================== */
 
-const APP_VERSION = '2026-11-28 · 89';
+const APP_VERSION = '2026-11-28 · 90';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -1306,7 +1306,7 @@ const TOUR_ALL = [
   { nav:'meer', route:'meer', el:['#app .pf-group'], t:'Meer', p:'Hier staat de rest: Planning, Vergadering, Gebed, Sheets en meer.' },
   { route:'planning', el:['.plan-table tr.click', '.stack .card.plan'], t:'Kun je niet?', p:'Tik in de Planning op jouw zondag en dan op "Ik kan niet". De planner zoekt een vervanger.' },
   { only:() => canPlan(), route:'planning', el:['[data-action=planFill]'], t:'Voor de planner', p:'Jij past de planning aan. Met deze knop vult de app de lege zondagen volgens het vaste rooster.' },
-  { nav:'#avatar', route:'home', t:'Mijn account', p:'Tik op je letter rechtsboven. Daar zet je je beurten in je agenda, kies je wat er op Home staat en start je deze rondleiding opnieuw.' },
+  { nav:'#avatar', route:'home', t:'Mijn account', p:'Tik op je letter rechtsboven. Je beurten staan vanzelf in de gezamenlijke Google-agenda. Hier kies je wat er op Home staat en start je deze rondleiding opnieuw.' },
   { route:'home', t:'Klaar! 🎉', p:() => {
       const tip = isStandalone() ? ''   // staat al op het beginscherm: geen tip meer
         : isIOS() ? 'Tip: zet de app op je beginscherm via Safari → Deel → Zet op beginscherm. '
@@ -2237,6 +2237,7 @@ function openProfile(page = 'main'){
     <div class="modal-head pf-subhead"><button class="pf-back" data-action="pfPage" data-id="main">${icon('chev','chev back')} Account</button><h2>${title}</h2><button class="icon-btn" data-action="closeModal">${icon('x')}</button></div>
     <div class="modal-body pf-body" id="pf-sub">${body}</div>`);
   if (page === 'cal'){
+    if (!isAdmin()) return openProfile();
     sub('Agenda op je telefoon', `<div class="pf-group pf-pad" id="cal-box">${CLOUD ? '<span class="muted">Laden…</span>'
       : '<span class="muted">Je beurten en vergaderingen in je eigen agenda. Dit werkt zodra de database gekoppeld is.</span>'}</div>`);
     if (CLOUD) loadCalendar();
@@ -2257,7 +2258,7 @@ function openProfile(page = 'main'){
       <h3 class="pf-gt">Mijn kinderkerk</h3>
       <div class="pf-group">
         ${row('mine', icon('calendar'), 'var(--brand)', 'Mijn beurten', next ? fmtDate(next.date, {day:'numeric', month:'short'}) : 'Geen', 'pfMine')}
-        ${row('cal', icon('download'), '#e5484d', 'Agenda op je telefoon', '')}
+        ${isAdmin() ? row('cal', icon('download'), '#e5484d', 'Agenda op je telefoon', '') : ''}
       </div>
       <h3 class="pf-gt">Instellingen</h3>
       <div class="pf-group" id="pf-set">
@@ -2295,9 +2296,8 @@ async function loadCalendar(fresh){
     <div class="chips">${[['mijn','Alleen mijn beurten'],['alles','Alle zondagen']].map(([v,l]) => `<button type="button" class="chip ${calChoice() === v ? 'on' : ''}" data-action="calChoice" data-id="${v}">${l}<span class="tick">✓</span></button>`).join('')}</div>
     <a class="btn btn-primary btn-block" style="margin-top:4px" href="${calUrl().replace(/^https:/, 'webcal:')}">📅 Zet in mijn agenda</a>
     <button type="button" class="btn btn-outline btn-block" data-action="calCopy">Link kopiëren (voor Google Agenda)</button>
-    <span class="muted" style="font-weight:400;font-size:13px">Vergaderingen staan er ook in. Wijzigt de planning, dan past je agenda zich vanzelf aan
-      (iPhone: meestal binnen een uur, Google Agenda: kan tot een dag duren).
-      <button type="button" class="textlink" style="font-size:13px;color:var(--brand);display:inline" data-action="calReset">Nieuwe link maken</button></span>`;
+    <span class="muted" style="font-weight:400;font-size:13px">De planning staat al vanzelf in de gezamenlijke Google-agenda (script, stap 10 van installeren).
+      Dat script gebruikt deze link; daarom zie alleen jij als beheerder dit.</span>`;
 }
 
 /* =====================================================================
@@ -3835,10 +3835,6 @@ const actions = {
   startTour: () => startTour(),
   calChoice: d => { try { localStorage.setItem('kk-cal', d.id); } catch(e){} loadCalendar(); },
   calCopy: async () => { try { await navigator.clipboard.writeText(calUrl()); toast('Link gekopieerd'); } catch(e){ prompt('Kopieer deze link:', calUrl()); } },
-  calReset: async () => {
-    if (!confirm('Een nieuwe link maken? De oude link werkt dan niet meer; zet de agenda daarna opnieuw op je telefoon.')) return;
-    await sb.from('calendar_tokens').delete().eq('leader_id', db.session); calToken = null; loadCalendar(true); toast('Nieuwe link gemaakt');
-  },
   tourNext: () => { tourStep = Math.min(TOUR.length - 1, tourStep + 1); showTourStep(); },
   tourPrev: () => { tourStep = Math.max(0, tourStep - 1); showTourStep(); },
   tourEnd: () => endTour(),

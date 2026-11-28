@@ -2,7 +2,7 @@
  * Kinderkerk-app: planning naar de gezamenlijke Google-agenda
  * -----------------------------------------------------------
  * Dit script zet de planning uit de app (wie wanneer leiding heeft, plus de vergaderingen) in de
- * gezamenlijke Google-agenda die de leiding al gebruikt. Het kijkt elk uur of er iets veranderd is.
+ * gezamenlijke Google-agenda die de leiding al gebruikt. Het kijkt elke 15 minuten of er iets veranderd is.
  * De app is de baas: pas de planning aan in de app, niet in de agenda (dat wordt weer overschreven).
  *
  * Het script raakt alleen afspraken aan die het zelf heeft gemaakt. Andere afspraken in de agenda
@@ -21,16 +21,16 @@ const TAG = 'kinderkerk-app';
 const TZ = 'Europe/Amsterdam';
 const VOET = 'Uit de kinderkerk-app. Klopt er iets niet? Pas het aan in de app (Planning), niet hier.';
 
-/* Eén keer uitvoeren: zet "elk uur bijwerken" aan en werkt meteen bij. */
+/* Eén keer uitvoeren: zet "elke 15 minuten bijwerken" aan en werkt meteen bij. */
 function instellen() {
   if (AGENDA_ID.indexOf('PLAK-HIER') === 0 || APP_LINK.indexOf('PLAK-HIER') === 0)
     throw new Error('Vul eerst bovenaan AGENDA_ID en APP_LINK in.');
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'bijwerken').forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('bijwerken').timeBased().everyHours(1).create();
+  ScriptApp.newTrigger('bijwerken').timeBased().everyMinutes(15).create();
   bijwerken();
 }
 
-/* Stoppen: haalt "elk uur bijwerken" weg (de afspraken blijven staan). */
+/* Stoppen: haalt het automatisch bijwerken weg (de afspraken blijven staan). */
 function stoppen() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'bijwerken').forEach(t => ScriptApp.deleteTrigger(t));
 }
