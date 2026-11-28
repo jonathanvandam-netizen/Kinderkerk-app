@@ -92,14 +92,16 @@ function toItem_(e) {
     const who = label => {
       const line = desc.filter(l => l.indexOf(label) === 0)[0] || '';
       const names = line.slice(label.length).trim();
-      return !names || names === 'nog niemand' ? '?' : names.split(/,\s*/).join(' & ');
+      if (!names || names === 'nog niemand') return '?';
+      const n = names.split(/,\s*/);
+      return n.length > 2 ? n.slice(0, -1).join(', ') + ' en ' + n[n.length - 1] : n.join(', ');
     };
     const bb = who('Leiding bovenbouw:'), ob = who('Leiding onderbouw:');
     if (bb === '?' && ob === '?') return null;              // nog niemand ingepland: niet in de agenda
     const rest = desc.filter(l => !/^10:30 korte briefing|^10:45/.test(l)).join('\n').trim();
     return {
       key: uid.split('-').slice(0, 2).join('-'),           // zondag-20261018 (los van wiens link het is)
-      title: 'Kinderkerk · BB ' + bb + ' · OB ' + ob,
+      title: titel_(desc, bb, ob),
       desc: '10:30 korte briefing en openen in gebed\n10:45–11:00 alles klaarzetten\n\n' + rest + '\n\n' + VOET,
       start: start, end: end,
     };
@@ -107,6 +109,12 @@ function toItem_(e) {
   if (VERGADERINGEN && uid.indexOf('vergadering-') === 0)
     return { key: uid.split('@')[0], title: e.SUMMARY || 'Vergadering kinderkerk', desc: ((e.DESCRIPTION || '') + '\n\n' + VOET).trim(), start: start, end: end };
   return null;
+}
+
+/* Titel zoals de leiding gewend is: "Wk2: BB: Julian, Jamilla OB: Tim, Chanel en Sandy" */
+function titel_(desc, bb, ob) {
+  const week = (desc.map(l => /^Week (\d+) van/.exec(l)).filter(Boolean)[0] || [])[1];
+  return (week ? 'Wk' + week + ': ' : 'Kinderkerk: ') + 'BB: ' + bb + ' OB: ' + ob;
 }
 
 /* Heel klein iCalendar-leesprogramma: genoeg voor de agenda van de app. */

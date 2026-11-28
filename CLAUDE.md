@@ -231,7 +231,7 @@ tabel `calendar_tokens` (`supabase/agenda.sql`, los van schema.sql, opnieuw draa
 Vergaderingen staan in beide keuzes. Getest met een .ics-parser; Deno is hier niet beschikbaar.
 Gezamenlijke Google-agenda (de leiding gebruikt die al): `google/planning-naar-agenda.gs` (Apps Script van de beheerder, functie
 `instellen` = elke 15 minuten `bijwerken`) leest de agenda-link van de app (altijd `wat=alles`) en zet zondagen met leiding
-("Kinderkerk · BB … · OB …") en vergaderingen in die agenda. Alleen eigen afspraken (tag `kinderkerk-app`, sleutel `zondag-JJJJMMDD`
+("Wk2: BB: Julian, Jamilla OB: Tim en Chanel", zoals de leiding gewend was) en vergaderingen in die agenda. Alleen eigen afspraken (tag `kinderkerk-app`, sleutel `zondag-JJJJMMDD`
 / `vergadering-<id>`) worden aangepast of weggehaald; verleden blijft staan. De app is de baas. installeren.html stap 10,
 pages.yml zet het als agenda-script.txt online. Live sinds 28-11-2026 (agenda one80kids). Versie 90: "Agenda op je telefoon" alleen voor
 beheerders (het script gebruikt die link) en geen knop "Nieuwe link maken" meer, zodat de koppeling niet stuk kan. Getest met nagebootste CalendarApp en de echte buildIcs.
