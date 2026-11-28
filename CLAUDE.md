@@ -229,6 +229,11 @@ hoofdletter, ingesteld via `calendarFunction` in config.js) die een .ics maakt; 
 tabel `calendar_tokens` (`supabase/agenda.sql`, los van schema.sql, opnieuw draaien kan). Tijden van Jonathan: kinderkerk
 10:30–12:15 (10:30 briefing en gebed, 10:45–11:00 klaarzetten), vergadering 12:45, groot 1,5 uur, klein 30 min.
 Vergaderingen staan in beide keuzes. Getest met een .ics-parser; Deno is hier niet beschikbaar.
+Gezamenlijke Google-agenda (de leiding gebruikt die al): `google/planning-naar-agenda.gs` (Apps Script van de beheerder, functie
+`instellen` = elk uur `bijwerken`) leest de agenda-link van de app (altijd `wat=alles`) en zet zondagen met leiding
+("Kinderkerk · BB … · OB …") en vergaderingen in die agenda. Alleen eigen afspraken (tag `kinderkerk-app`, sleutel `zondag-JJJJMMDD`
+/ `vergadering-<id>`) worden aangepast of weggehaald; verleden blijft staan. De app is de baas. installeren.html stap 10,
+pages.yml zet het als agenda-script.txt online. Getest met nagebootste CalendarApp en de echte buildIcs.
 Dagen: `kkDay()` = vandaag op zondag (of als er vandaag al check-ins zijn), anders afgelopen zondag. Check-in, Gedrag,
 Gebed, Sheets, leiding check-in en "Wie is er?" gaan over `kkDay()`; programma en "Jij hebt leiding" over aankomende
 zondag. Teksten via `dayLabel(d)`: "vandaag" alleen voor vandaag, doordeweeks "afgelopen zondag 18 oktober" /

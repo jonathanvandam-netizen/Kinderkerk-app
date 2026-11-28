@@ -33,6 +33,7 @@ jobs:
           cp supabase/rollen.sql kinderkerk/rollen.sql
           cp supabase/functions/agenda/index.ts kinderkerk/agenda-functie.txt
           cp google/quiz-naar-slides.gs kinderkerk/slides-script.txt
+          cp google/planning-naar-agenda.gs kinderkerk/agenda-script.txt
       - uses: actions/upload-pages-artifact@v3
         with:
           path: kinderkerk

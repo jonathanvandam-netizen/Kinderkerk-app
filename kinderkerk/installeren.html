@@ -166,6 +166,18 @@ textarea{width:100%;height:120px;font:13px/1.4 ui-monospace,monospace;border:1px
       <li>In de app: <b>Meer → Team</b> → tik op iemand → bij Rol kies je <b>Planner</b>.</li>
     </ol>
   </section>
+  <section class="card">
+    <h2><span class="num">10</span> Planning in de gezamenlijke Google-agenda</h2>
+    <p style="margin:0">Dan zet een script de planning uit de app (wie wanneer leiding heeft, en de vergaderingen) elk uur in de gezamenlijke Google-agenda die de leiding al gebruikt. De app is de baas: pas de planning in de app aan, niet in de agenda. Het script raakt alleen afspraken aan die het zelf heeft gemaakt. Doe dit op een computer.</p>
+    <ol>
+      <li>Ga naar <a href="https://script.google.com" target="_blank" rel="noopener">script.google.com</a> met een Google-account dat afspraken in de gezamenlijke agenda mag <b>wijzigen</b>, en kies <b>Nieuw project</b>.</li>
+      <li><button class="soft" data-file="agenda-script.txt">Kopieer de script-code</button>. Selecteer alle tekst in het project en plak eroverheen.</li>
+      <li><b>Agenda-ID</b>: open Google Agenda op de computer → bij de gezamenlijke agenda op de drie puntjes → <b>Instellingen en delen</b> → helemaal onderaan bij <b>Agenda integreren</b> staat de <b>Agenda-ID</b>. Kopieer hem en plak hem in het script op de plek van <code>PLAK-HIER-DE-AGENDA-ID</code> (tussen de aanhalingstekens).</li>
+      <li><b>Link uit de app</b>: in de app <b>Mijn account → Agenda op je telefoon → Link kopiëren</b>. Plak hem op de plek van <code>PLAK-HIER-DE-LINK-UIT-DE-APP</code>. Klik op het <b>opslaan</b>-icoontje. (Maak in de app daarna geen "Nieuwe link", anders stopt het bijwerken.)</li>
+      <li>Kies bovenaan bij de functies <b>instellen</b> en klik op <b>Uitvoeren</b>. Geef toestemming (bij "Google heeft deze app niet geverifieerd": <b>Geavanceerd</b> → <b>Ga naar … (onveilig)</b>; het is je eigen script). Onderin zie je bijvoorbeeld "Klaar: 26 nieuw".</li>
+      <li>Haal in de gezamenlijke agenda je oude, zelf ingevulde beurten (vanaf vandaag) weg, anders staan ze er dubbel in.</li>
+    </ol>
+  </section>
 </main>
 <script>
 const TEXT = {
@@ -192,7 +204,7 @@ $('#copy-sql').addEventListener('click', e => {
   copy(schema.replace('JOUW-EMAIL@voorbeeld.nl', email), e.target, '✓ Gekopieerd, nu plakken in Supabase');
 });
 const files = {};
-['agenda.sql', 'agenda-functie.txt', 'backup.sql', 'uitnodigen.sql', 'rollen.sql', 'slides-script.txt'].forEach(f => fetch(f, { cache:'no-cache' }).then(r => r.ok ? r.text() : '').then(t => { files[f] = t; }));
+['agenda.sql', 'agenda-functie.txt', 'backup.sql', 'uitnodigen.sql', 'rollen.sql', 'slides-script.txt', 'agenda-script.txt'].forEach(f => fetch(f, { cache:'no-cache' }).then(r => r.ok ? r.text() : '').then(t => { files[f] = t; }));
 document.querySelectorAll('[data-file]').forEach(b => b.addEventListener('click', () => files[b.dataset.file]
   ? copy(files[b.dataset.file], b, '✓ Gekopieerd') : alert('Nog aan het laden. Probeer het zo nog een keer.')));
 document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => copy(TEXT[b.dataset.copy], b, '✓ Gekopieerd')));
