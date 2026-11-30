@@ -600,7 +600,7 @@ table.t tr.click:hover td{background:var(--surface-2)}
    Later vervangen we de "db"-laag door een echte database.
    ===================================================================== */
 
-const APP_VERSION = '2026-11-30 · 91';
+const APP_VERSION = '2026-11-30 · 92';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -2402,11 +2402,6 @@ function collecteGroups(){
   return Object.values(out).sort((a, b) => b.list[0].date.localeCompare(a.list[0].date));
 }
 const collecteOpen = () => sumEur(collecteGroups().filter(g => !paidOf(g.key)).flatMap(g => g.list));
-function collecteText(g){
-  const short = d => fmtDate(d, { day:'numeric', month:'short' });
-  return `Collecte kinderkerk – ${g.title}\n${short(g.list[0].date)} t/m ${short(g.list[g.list.length - 1].date)}\n\n`
-    + g.list.map(c => `${short(c.date)}: ${eur(c.amount)}`).join('\n') + `\n\nTotaal: ${eur(sumEur(g.list))}`;
-}
 function renderCollecte(){
   if (!isAdmin()){ location.hash = '#/meer'; return; }
   const D = kkDay(), cur = collecteOn(D), goal = activeGoal(), groups = collecteGroups(), open = collecteOpen();
@@ -2422,7 +2417,7 @@ function renderCollecte(){
   <div class="page">
     <a class="textlink" href="#/meer" style="margin-bottom:12px">← Meer</a>
     <div class="page-head"><h1>Collecte</h1></div>
-    ${infoTip('Alleen beheerders zien dit. Vul na elke kinderkerk in wat er in de collecte zat. Aan het eind van een periode tik je op <b>Delen</b> om het overzicht naar de penningmeester te sturen (bijv. via WhatsApp), en daarna op <b>Afgedragen</b>. Het spaardoel telt de collectes vanaf de startdatum op.')}
+    ${infoTip('Alleen beheerders zien dit. Vul na elke kinderkerk in wat er in de collecte zat. Heb je het geld aan de penningmeester gegeven, tik dan bij die periode op <b>Afgedragen</b>. Het spaardoel telt de collectes vanaf de startdatum op.')}
     <div class="card" style="padding:16px">
       <label class="field" style="margin:0"><span>Collecte ${dayLabel(D)}</span>
         <div class="col-row"><input id="col-amt" inputmode="decimal" placeholder="€ 0,00" value="${cur ? String(cur.amount.toFixed(2)).replace('.', ',') : ''}" autocomplete="off">
@@ -2441,7 +2436,7 @@ function renderCollecte(){
         ${g.list.map(c => `<button class="row" data-action="colEdit" data-date="${c.date}"><span class="row-main"><b>${fmtDate(c.date, { weekday:'short', day:'numeric', month:'short' })}</b></span><span>${eur(c.amount)}</span>${icon('chev','chev')}</button>`).join('')}
         <div class="col-foot">${paid
           ? `<span class="badge ok">${icon('check')} Afgedragen ${fmtDate(paid.date, { day:'numeric', month:'short' })}</span><button class="textlink" style="font-size:13px" data-action="colUnpaid" data-id="${g.key}">Ongedaan maken</button>`
-          : `<button class="btn btn-outline sm" data-action="colShare" data-id="${g.key}">${icon('share')} Delen</button><button class="btn btn-primary sm" data-action="colPaid" data-id="${g.key}">${icon('check')} Afgedragen</button>`}</div>
+          : `<button class="btn btn-primary sm" data-action="colPaid" data-id="${g.key}">${icon('check')} Afgedragen</button>`}</div>
       </div>`; }).join('') : '<div class="card empty">Nog geen collectes ingevuld.</div>'}
     ${groups.length > 3 ? `<button class="textlink" style="margin:6px auto 0" data-action="colOld">${state.colOld ? 'Minder tonen' : 'Ouder tonen'}</button>` : ''}
   </div>`;
@@ -3536,12 +3531,6 @@ const actions = {
     db.geld = db.geld.filter(x => x.id !== c.id); drop('geld', { id:c.id }); save(); closeModal(); render();
   },
   colOld: () => { state.colOld = !state.colOld; render(); },
-  colShare: async d => {
-    const g = collecteGroups().find(x => x.key === d.id); if (!g) return;
-    const text = collecteText(g);
-    if (navigator.share){ try { await navigator.share({ title:'Collecte kinderkerk', text }); return; } catch(e){ if (e.name === 'AbortError') return; } }
-    try { await navigator.clipboard.writeText(text); toast('Overzicht gekopieerd'); } catch(e){ prompt('Kopieer dit overzicht:', text); }
-  },
   colPaid: d => {
     const g = collecteGroups().find(x => x.key === d.id); if (!isAdmin() || !g || paidOf(g.key)) return;
     if (!confirm(`${g.title}: ${eur(sumEur(g.list))} afgedragen aan de penningmeester?`)) return;
