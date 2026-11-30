@@ -12,19 +12,22 @@
  *  1. script.google.com → Nieuw project, met een Google-account dat afspraken in de gezamenlijke agenda mag wijzigen.
  *  2. Plak deze code (vervang wat er staat) en vul hieronder AGENDA_ID en APP_LINK in.
  *  3. Kies bovenaan de functie "instellen" en klik op Uitvoeren. Geef toestemming.
+ * Nieuwe versie van deze code plakken? Dat mag zonder AGENDA_ID en APP_LINK opnieuw in te vullen (het script onthoudt ze);
+ * kies daarna "bijwerken" en klik op Uitvoeren.
  */
 const AGENDA_ID = 'PLAK-HIER-DE-AGENDA-ID';        // Google Agenda → instellingen van de agenda → "Agenda-ID"
 const APP_LINK = 'PLAK-HIER-DE-LINK-UIT-DE-APP';   // app → Mijn account → Agenda op je telefoon → Link kopiëren
 const VERGADERINGEN = true;                        // ook de vergaderingen in de agenda zetten
 
 const TAG = 'kinderkerk-app';
+const GOUD = 'kinderkerk-goud';                    // gouden week: geel en met ✨ in de titel
 const TZ = 'Europe/Amsterdam';
 const VOET = 'Uit de kinderkerk-app. Klopt er iets niet? Pas het aan in de app (Planning), niet hier.';
 
 /* Eén keer uitvoeren: zet "elke 15 minuten bijwerken" aan en werkt meteen bij. */
 function instellen() {
-  if (AGENDA_ID.indexOf('PLAK-HIER') === 0 || APP_LINK.indexOf('PLAK-HIER') === 0)
-    throw new Error('Vul eerst bovenaan AGENDA_ID en APP_LINK in.');
+  instelling_();
+
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'bijwerken').forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('bijwerken').timeBased().everyMinutes(15).create();
   bijwerken();
@@ -36,11 +39,12 @@ function stoppen() {
 }
 
 function bijwerken() {
-  const cal = CalendarApp.getCalendarById(AGENDA_ID.trim());
+  const cfg = instelling_();
+  const cal = CalendarApp.getCalendarById(cfg.agenda);
   if (!cal) throw new Error('Agenda niet gevonden. Klopt de AGENDA_ID en mag dit account de agenda wijzigen?');
 
   // Altijd "alle zondagen" ophalen, ook als de link op "mijn beurten" stond.
-  let url = APP_LINK.trim().replace(/^webcal:/i, 'https:');
+  let url = cfg.link.replace(/^webcal:/i, 'https:');
   url = /[?&]wat=/.test(url) ? url.replace(/([?&]wat=)[^&]*/, '$1alles') : url + (url.indexOf('?') < 0 ? '?' : '&') + 'wat=alles';
   const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
   if (res.getResponseCode() !== 200)
@@ -64,12 +68,19 @@ function bijwerken() {
 
   let nieuw = 0, gewijzigd = 0, weg = 0;
   Object.keys(wanted).forEach(key => {
-    const w = wanted[key], ev = mine[key];
+    const w = wanted[key];
+    let ev = mine[key];
+    // Gouden week eraf? Kleur terugzetten kan niet netjes, dus dan opnieuw aanmaken.
+    if (ev && !w.gold && ev.getTag(GOUD)) { ev.deleteEvent(); ev = null; }
     if (!ev) {
-      cal.createEvent(w.title, w.start, w.end, { description: w.desc }).setTag(TAG, key);
+      ev = cal.createEvent(w.title, w.start, w.end, { description: w.desc });
+      ev.setTag(TAG, key);
+      if (w.gold) { ev.setColor(CalendarApp.EventColor.YELLOW); ev.setTag(GOUD, '1'); }
       nieuw++;
+      delete mine[key];
       return;
     }
+    if (w.gold && !ev.getTag(GOUD)) { ev.setColor(CalendarApp.EventColor.YELLOW); ev.setTag(GOUD, '1'); gewijzigd++; }
     let changed = false;
     if (ev.getTitle() !== w.title) { ev.setTitle(w.title); changed = true; }
     if ((ev.getDescription() || '') !== w.desc) { ev.setDescription(w.desc); changed = true; }
@@ -79,6 +90,18 @@ function bijwerken() {
   });
   Object.keys(mine).forEach(key => { mine[key].deleteEvent(); weg++; });
   Logger.log('Klaar: ' + nieuw + ' nieuw, ' + gewijzigd + ' aangepast, ' + weg + ' weggehaald.');
+}
+
+/* AGENDA_ID en APP_LINK worden bewaard in het script zelf (Projectinstellingen → Scripteigenschappen).
+   Plak je later een nieuwe versie van deze code, dan hoef je ze dus niet opnieuw in te vullen. */
+function instelling_() {
+  const props = PropertiesService.getScriptProperties();
+  const vol = v => v && v.indexOf('PLAK-HIER') !== 0;
+  if (vol(AGENDA_ID)) props.setProperty('AGENDA_ID', AGENDA_ID.trim());
+  if (vol(APP_LINK)) props.setProperty('APP_LINK', APP_LINK.trim());
+  const agenda = props.getProperty('AGENDA_ID'), link = props.getProperty('APP_LINK');
+  if (!agenda || !link) throw new Error('Vul eerst bovenaan AGENDA_ID en APP_LINK in.');
+  return { agenda: agenda, link: link };
 }
 
 /* Van een afspraak uit de app-agenda naar wat er in de gezamenlijke agenda komt. */
@@ -98,10 +121,12 @@ function toItem_(e) {
     };
     const bb = who('Leiding bovenbouw:'), ob = who('Leiding onderbouw:');
     if (bb === '?' && ob === '?') return null;              // nog niemand ingepland: niet in de agenda
+    const gold = desc.some(l => l.indexOf('GOUDEN WEEK') >= 0);
     const rest = desc.filter(l => !/^10:30 korte briefing|^10:45/.test(l)).join('\n').trim();
     return {
       key: uid.split('-').slice(0, 2).join('-'),           // zondag-20261018 (los van wiens link het is)
-      title: titel_(desc, bb, ob),
+      title: (gold ? '✨ ' : '') + titel_(desc, bb, ob, gold),
+      gold: gold,
       desc: '10:30 korte briefing en openen in gebed\n10:45–11:00 alles klaarzetten\n\n' + rest + '\n\n' + VOET,
       start: start, end: end,
     };
@@ -112,9 +137,9 @@ function toItem_(e) {
 }
 
 /* Titel zoals de leiding gewend is: "Wk2: BB: Julian, Jamilla OB: Tim, Chanel en Sandy" */
-function titel_(desc, bb, ob) {
+function titel_(desc, bb, ob, gold) {
   const week = (desc.map(l => /^Week (\d+) van/.exec(l)).filter(Boolean)[0] || [])[1];
-  return (week ? 'Wk' + week + ': ' : 'Kinderkerk: ') + 'BB: ' + bb + ' OB: ' + ob;
+  return (week ? 'Wk' + week + (gold ? ' GOUDEN WEEK' : '') + ': ' : 'Kinderkerk: ') + 'BB: ' + bb + ' OB: ' + ob;
 }
 
 /* Heel klein iCalendar-leesprogramma: genoeg voor de agenda van de app. */

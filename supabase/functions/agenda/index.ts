@@ -61,9 +61,10 @@ function vevent({ uid, date, start, end, summary, description, free, stamp }){
     `SUMMARY:${esc(summary)}`, `DESCRIPTION:${esc(description)}`, `TRANSP:${free ? 'TRANSPARENT' : 'OPAQUE'}`, 'END:VEVENT'];
 }
 
-/* Bouwt de agenda. data = { me, leaders, sundays, periods, meetings, agenda }, wat = 'mijn' | 'alles' */
+/* Bouwt de agenda. data = { me, leaders, sundays, periods, meetings, agenda, gouden }, wat = 'mijn' | 'alles'
+   gouden = settings 'gouden' = { periode-id: weeknummer } (gouden week: dubbele punten) */
 function buildIcs(data, wat, today, now = new Date()){
-  const { me, leaders, sundays, periods, meetings, agenda } = data;
+  const { me, leaders, sundays, periods, meetings, agenda } = data, gouden = data.gouden || {};
   const stamp = now.toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
   const name = id => leaders.find(l => l.id === id)?.name || '';
   const names = ids => (ids || []).map(name).filter(Boolean).join(', ') || 'nog niemand';
@@ -80,14 +81,16 @@ function buildIcs(data, wat, today, now = new Date()){
     const s = byDate[date] || empty(date), w = weekInfo(date, periods);
     const grp = (s.onder || []).includes(me.id) ? 'onder' : (s.boven || []).includes(me.id) ? 'boven' : '';
     const o = topic(s, date, 'onder', periods), b = topic(s, date, 'boven', periods);
+    const gold = !!w && +gouden[w.p.id] === w.week;
     const desc = [];
     if (grp) desc.push('10:30 korte briefing en openen in gebed', '10:45–11:00 alles klaarzetten', '');
+    if (gold) desc.push('✨ GOUDEN WEEK: dubbele punten!', '');
     if (o.theme === b.theme && o.passage === b.passage){ if (o.theme) desc.push('Thema: ' + o.theme); if (o.passage) desc.push('Bijbelgedeelte: ' + o.passage); }
     else { desc.push(`Onderbouw: ${o.theme || '–'}${o.passage ? ' (' + o.passage + ')' : ''}`, `Bovenbouw: ${b.theme || '–'}${b.passage ? ' (' + b.passage + ')' : ''}`); }
     if (s.prep) desc.push('Voorbereiding: ' + s.prep);
     desc.push('', 'Leiding onderbouw: ' + names(s.onder), 'Leiding bovenbouw: ' + names(s.boven));
     if (w) desc.push('', `Week ${w.week} van ${PERIOD_WEEKS} · ${w.p.theme}${w.week === 6 ? ' · bidden' : w.week === 7 ? ' · puntenwinkeltje' : ''}`);
-    const summary = grp ? `Kinderkerk: jij hebt leiding (${grp === 'onder' ? 'onderbouw' : 'bovenbouw'})` : 'Kinderkerk';
+    const summary = (gold ? '✨ ' : '') + (grp ? `Kinderkerk: jij hebt leiding (${grp === 'onder' ? 'onderbouw' : 'bovenbouw'})` : 'Kinderkerk') + (gold ? ' · gouden week' : '');
     lines.push(...vevent({ uid:`zondag-${compact(date)}-${me.id}@kinderkerk-dedeur`, date, start:KK_START, end:KK_END, summary,
       description:desc.join('\n').trim(), free:!grp, stamp }));
   }
@@ -114,12 +117,13 @@ Deno.serve(async req => {
   if (!tok) return new Response('Deze agenda-link werkt niet meer. Maak een nieuwe in de app (Mijn account).', { status:404 });
   const q = (table, cols) => sb.from(table).select(cols).then(r => { if (r.error) throw r.error; return r.data; });
   try {
-    const [leaders, sundays, periods, meetings, agenda] = await Promise.all([
-      q('leaders', 'id,name,groep'), q('sundays', '*'), q('periods', '*'), q('meetings', '*'), q('agenda_items', 'meeting_id,title,sort')]);
+    const [leaders, sundays, periods, meetings, agenda, settings] = await Promise.all([
+      q('leaders', 'id,name,groep'), q('sundays', '*'), q('periods', '*'), q('meetings', '*'), q('agenda_items', 'meeting_id,title,sort'), q('settings', 'key,value')]);
+    const gouden = settings.find(x => x.key === 'gouden')?.value || {};
     const me = leaders.find(l => l.id === tok.leader_id);
     if (!me) return new Response('Onbekende leiding.', { status:404 });
     const today = new Date().toLocaleDateString('sv-SE', { timeZone:'Europe/Amsterdam' });
-    return new Response(buildIcs({ me, leaders, sundays, periods, meetings, agenda }, wat, today), {
+    return new Response(buildIcs({ me, leaders, sundays, periods, meetings, agenda, gouden }, wat, today), {
       headers:{ 'Content-Type':'text/calendar; charset=utf-8', 'Content-Disposition':'inline; filename="kinderkerk.ics"', 'Cache-Control':'no-cache' } });
   } catch(e){
     console.error(e);

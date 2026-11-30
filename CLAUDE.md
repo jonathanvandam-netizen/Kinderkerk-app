@@ -234,7 +234,9 @@ Gezamenlijke Google-agenda (de leiding gebruikt die al): `google/planning-naar-a
 ("Wk2: BB: Julian, Jamilla OB: Tim en Chanel", zoals de leiding gewend was) en vergaderingen in die agenda. Alleen eigen afspraken (tag `kinderkerk-app`, sleutel `zondag-JJJJMMDD`
 / `vergadering-<id>`) worden aangepast of weggehaald; verleden blijft staan. De app is de baas. installeren.html stap 10,
 pages.yml zet het als agenda-script.txt online. Live sinds 28-11-2026 (agenda one80kids). Versie 90: "Agenda op je telefoon" alleen voor
-beheerders (het script gebruikt die link) en geen knop "Nieuwe link maken" meer, zodat de koppeling niet stuk kan. Getest met nagebootste CalendarApp en de echte buildIcs.
+beheerders (het script gebruikt die link) en geen knop "Nieuwe link maken" meer, zodat de koppeling niet stuk kan. Gouden week (sinds 30-11): de Edge Function leest settings 'gouden' en zet "✨ GOUDEN WEEK: dubbele punten!" in de omschrijving;
+het script maakt de titel "✨ Wk3 GOUDEN WEEK: …" en de afspraak geel (tag `kinderkerk-goud`; eraf = opnieuw aanmaken). Het script
+onthoudt AGENDA_ID/APP_LINK in Scripteigenschappen (`instelling_`), dus een nieuwe versie plakken hoeft zonder opnieuw invullen. Getest met nagebootste CalendarApp en de echte buildIcs.
 Collecte (versie 91, `#/collecte`, Meer → Beheer, alleen beheerders; in Meer "Invullen" rechts als `kkDay()` check-ins heeft maar nog
 geen collecte): bedrag per zondag (`collecteOn`, invoer met komma, `parseEur`/`eur`), "Nog af te dragen", spaardoel (`activeGoal`, balk;
 telt collectes vanaf startdatum + "al gespaard bij de start"; "Bereikt" → bij "Eerder"; doelen zijn bijv. voor babykerken of eigen
