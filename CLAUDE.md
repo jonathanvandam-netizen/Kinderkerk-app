@@ -235,6 +235,13 @@ Gezamenlijke Google-agenda (de leiding gebruikt die al): `google/planning-naar-a
 / `vergadering-<id>`) worden aangepast of weggehaald; verleden blijft staan. De app is de baas. installeren.html stap 10,
 pages.yml zet het als agenda-script.txt online. Live sinds 28-11-2026 (agenda one80kids). Versie 90: "Agenda op je telefoon" alleen voor
 beheerders (het script gebruikt die link) en geen knop "Nieuwe link maken" meer, zodat de koppeling niet stuk kan. Getest met nagebootste CalendarApp en de echte buildIcs.
+Collecte (versie 91, `#/collecte`, Meer → Beheer, alleen beheerders; in Meer "Invullen" rechts als `kkDay()` check-ins heeft maar nog
+geen collecte): bedrag per zondag (`collecteOn`, invoer met komma, `parseEur`/`eur`), "Nog af te dragen", spaardoel (`activeGoal`, balk;
+telt collectes vanaf startdatum + "al gespaard bij de start"; "Bereikt" → bij "Eerder"; doelen zijn bijv. voor babykerken of eigen
+kinderkerk) en per periode (`collecteGroups`, via `weekInfo`; zonder periode per maand) de knoppen Delen (tekst voor de penningmeester,
+`collecteText`) en Afgedragen. Tabel `geld` (kind collecte/doel/afgedragen, RLS alleen `is_admin()`, `supabase/geld.sql`, installeren.html
+stap 11; geld.sql zet `geld` ook in `make_backup`). Lokaal `db.geld`. Getest op lokale Postgres (leiding ziet/wijzigt niets) en Playwright.
+Later waarschijnlijk een eigen kinderkerkrekening.
 Dagen: `kkDay()` = vandaag op zondag (of als er vandaag al check-ins zijn), anders afgelopen zondag. Check-in, Gedrag,
 Gebed, Sheets, leiding check-in en "Wie is er?" gaan over `kkDay()`; programma en "Jij hebt leiding" over aankomende
 zondag. Teksten via `dayLabel(d)`: "vandaag" alleen voor vandaag, doordeweeks "afgelopen zondag 18 oktober" /

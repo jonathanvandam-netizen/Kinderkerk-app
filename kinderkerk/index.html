@@ -325,6 +325,13 @@ table.t.pt-table th,table.t.pt-table td{padding:10px 4px}table.t.pt-table th{tex
 .agenda textarea.ag-title{min-height:0;border:0;border-radius:6px;padding:4px 2px;background:transparent;line-height:1.3}
 .agenda textarea.ag-title:focus{box-shadow:none;background:var(--input)}
 .agenda textarea{width:100%;font:inherit;border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--input);color:var(--text);resize:none;min-height:84px;outline:0;display:block}
+.col-row{display:flex;gap:8px;margin-top:6px}.col-row input{flex:1;min-width:0}
+.col-open{margin-top:12px;padding-top:12px;border-top:1px solid var(--border);font-size:15px}
+.goal-card{display:flex;flex-direction:column;gap:6px;width:100%;text-align:left;padding:16px;font:inherit;color:inherit;cursor:pointer}
+.goal-title{font-size:17px}.goal-num{font-size:14px;color:var(--muted)}.goal-num b{color:var(--text)}
+.goal-bar{display:block;height:12px;border-radius:99px;background:var(--surface-2);overflow:hidden}.goal-bar i{display:block;height:100%;border-radius:99px;background:var(--ok)}
+.col-period{margin-top:12px}.col-head{display:flex;justify-content:space-between;gap:10px;padding:12px 16px;border-bottom:1px solid var(--border)}
+.col-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 16px}.col-foot .btn{flex:1 1 0}
 .agenda textarea[readonly]{background:var(--surface-2);border-style:dashed}
 .agenda textarea:focus{border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
 .agenda .acts{margin:10px -16px 0;border-top:1px solid var(--border)}
@@ -593,7 +600,7 @@ table.t tr.click:hover td{background:var(--surface-2)}
    Later vervangen we de "db"-laag door een echte database.
    ===================================================================== */
 
-const APP_VERSION = '2026-11-28 · 90';
+const APP_VERSION = '2026-11-30 · 91';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -661,6 +668,7 @@ const ICONS = {
   mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5 12 13l8.5-6.5"/>',
   smile:'<circle cx="12" cy="12" r="9"/><path d="M8.3 14.2c.9 1.4 2.2 2.1 3.7 2.1s2.8-.7 3.7-2.1M9 9.6v.1M15 9.6v.1"/>',
   alert:'<path d="M12 8v5M12 16.5v.1"/>',
+  coin:'<circle cx="12" cy="12" r="9"/><path d="M15.5 8.6a4 4 0 1 0 0 6.8M7 10.8h6.5M7 13.4h6.5"/>',
   book:'<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/>',
 };
 const icon = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n] || ''}</svg>`;
@@ -745,6 +753,7 @@ const TABLE_COLS = {
   actions:['id','meetingId','agendaId','text','who','due','done','author'],
   settings:['key','value'],
   marks:['id','kidId','date','kind','ref','note','author','created_at'],
+  geld:['id','kind','date','amount','target','title','ref','done','author'],
 };
 const pickCols = (o, t) => Object.fromEntries(TABLE_COLS[t].filter(c => o[c] !== undefined).map(c => [c, o[c]]));
 const SEED_NOTES = new Set(['Volgende week hebben we extra lijm en scharen nodig voor het werkje.', 'Onderbouw begint vandaag 10 minuten later i.v.m. de doop in de dienst.']);
@@ -781,9 +790,10 @@ function cloudPlan(src){
   out.sundays = (src.sundays || []).map(x => pickCols({ ...x, onder:Ls(x.onder), boven:Ls(x.boven) }, 'sundays'));
   out.settings = Object.entries(src.settings || {}).map(([key, value]) => ({ key, value }));
   out.marks = (src.marks || []).filter(m => kidSet.has(m.kidId)).map(m => pickCols({ ...m, ref:m.ref || null, note:m.note || '', author:m.author || '' }, 'marks'));
+  out.geld = (src.geld || []).map(g => pickCols({ ...g, target:g.target ?? null, ref:g.ref || null, title:g.title || '', done:!!g.done, author:g.author || '' }, 'geld'));
   return out;
 }
-const CLOUD_ORDER = ['leaders','kids','periods','meetings','agenda_items','actions','sundays','checkins','leader_checkins','notes','rosters','illnesses','settings','marks'];
+const CLOUD_ORDER = ['leaders','kids','periods','meetings','agenda_items','actions','sundays','checkins','leader_checkins','notes','rosters','illnesses','settings','marks','geld'];
 async function cloudImport(src, label){
   if (!CLOUD || !isAdmin()) return;
   const plan = cloudPlan(src), skipped = (src.kids || []).filter(isDemoKid).length;
@@ -988,11 +998,12 @@ const CFG = window.KK_CONFIG || {};
 const CLOUD = !!(CFG.supabaseUrl && CFG.supabaseKey && window.supabase);
 const sb = CLOUD ? supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey) : null;
 const STORE_KEY = 'kinderkerk-demo-v8';
-const emptyDb = () => ({ session:null, kids:[], leaders:[], checkins:[], leaderCheckins:[], notes:[], rosters:{ sheets:[], bidden:[] }, sundays:[], periods:[], meetings:[], agenda:[], actions:[], illnesses:[], settings:{}, marks:[] });
+const emptyDb = () => ({ session:null, kids:[], leaders:[], checkins:[], leaderCheckins:[], notes:[], rosters:{ sheets:[], bidden:[] }, sundays:[], periods:[], meetings:[], agenda:[], actions:[], illnesses:[], settings:{}, marks:[], geld:[] });
 function load(){ try { const s = localStorage.getItem(STORE_KEY); return s ? JSON.parse(s) : null; } catch(e){ return null; } }
 function save(){ if (CLOUD) return saveCache(); try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); } catch(e){} }
 let db = CLOUD ? emptyDb() : load();
 if (!db){ db = seed(); save(); }
+if (!db.geld) db.geld = [];   // collecte en spaardoel (versie 91, alleen beheerders)
 if (!db.marks) db.marks = [];   // smileys en waarschuwingen (nieuw in versie 9)
 /* Eenmalige update (2026-10-19): echte notulen van 4 oktober en de echte themaplanning toevoegen.
    Veilig: alleen de oude verzonnen voorbeeldteksten worden vervangen; wat Jonathan zelf heeft ingevoerd blijft staan
@@ -1116,14 +1127,17 @@ async function loadCloud(){
     fetchAll('leaders', ['id']), fetchAll('kids', ['id']), fetchAll('checkins', ['id']),
     fetchAll('leader_checkins', ['date','leader_id']), fetchAll('notes', ['created_at','id']), fetchAll('rosters', ['kind','date']), fetchAll('illnesses', ['id']), fetchAll('sundays', ['date']), fetchAll('periods', ['start']),
     fetchAll('meetings', ['date','id']), fetchAll('agenda_items', ['sort','id']), fetchAll('actions', ['created_at','id']), fetchAll('settings', ['key']), fetchAll('marks', ['created_at','id'])]);
-  db = { session:db.session, ...dbFromRows({ leaders, kids, checkins, leaderCheckins, notes, rosters, illnesses, sundays, periods, meetings, agenda, actions, settingRows, marks }) };
+  // geld: alleen beheerders krijgen rijen terug (row level security); bestaat de tabel nog niet (geld.sql niet gedraaid), dan gewoon leeg
+  const geld = await fetchAll('geld', ['date','id']).catch(() => []);
+  db = { session:db.session, ...dbFromRows({ leaders, kids, checkins, leaderCheckins, notes, rosters, illnesses, sundays, periods, meetings, agenda, actions, settingRows, marks, geld }) };
 }
 /* Rijen uit de database (al omgezet met fromRow) → de vorm van db in de app */
-function dbFromRows({ leaders = [], kids = [], checkins = [], leaderCheckins = [], notes = [], rosters = [], illnesses = [], sundays = [], periods = [], meetings = [], agenda = [], actions = [], settingRows = [], marks = [] }){
+function dbFromRows({ leaders = [], kids = [], checkins = [], leaderCheckins = [], notes = [], rosters = [], illnesses = [], sundays = [], periods = [], meetings = [], agenda = [], actions = [], settingRows = [], marks = [], geld = [] }){
   notes.forEach(n => delete n.created_at);
-  [...agenda, ...actions].forEach(x => delete x.created_at);
+  [...agenda, ...actions, ...geld].forEach(x => delete x.created_at);
+  geld.forEach(g => { g.amount = +g.amount || 0; if (g.target != null) g.target = +g.target; });
   const ro = kind => rosters.filter(r => r.kind === kind).map(({ date, kidId }) => ({ date, kidId }));
-  return { kids, leaders, checkins, leaderCheckins, notes, rosters:{ sheets:ro('sheets'), bidden:ro('bidden') }, sundays, periods, meetings, agenda, actions, illnesses, marks,
+  return { kids, leaders, checkins, leaderCheckins, notes, rosters:{ sheets:ro('sheets'), bidden:ro('bidden') }, sundays, periods, meetings, agenda, actions, illnesses, marks, geld,
     settings:Object.fromEntries(settingRows.map(r => [r.key, r.value])) };
 }
 /* Opnieuw ophalen (na een wijziging van iemand anders); niet tekenen terwijl iemand typt of een venster open heeft */
@@ -1252,7 +1266,7 @@ const NAV = [
   { id:'gedrag', label:'Gedrag', icon:'smile' },
   { id:'meer', label:'Meer', icon:'menu' },   // Planning en Vergadering staan bovenaan in Meer (menubalk alleen voor wat je op zondag gebruikt)
 ];
-const MEER_ROUTES = ['meer','gegevens','planning','vergadering','quiz','kinderen','import','punten','team','historie','ziektes','roosters','gebed'];
+const MEER_ROUTES = ['meer','gegevens','planning','vergadering','quiz','kinderen','import','punten','team','historie','ziektes','roosters','gebed','collecte'];
 function renderNav(){
   const active = MEER_ROUTES.includes(state.route) ? 'meer' : state.route === 'smileys' ? 'gedrag' : state.route;
   const dot = n => n.id === 'meer' && (backupDue() || planNeed().length) ? `<i class="nav-dot" title="${planNeed().length ? 'Vervanger nodig' : 'Tijd voor een back-up'}"></i>` : '';
@@ -1261,7 +1275,7 @@ function renderNav(){
   $('#bottomnav').innerHTML = html;
 }
 
-const routes = { gebed:renderGebed, gedrag:renderSmileys, smileys:renderSmileys, kinderen:renderKinderen, punten:renderPunten, import:renderImport, vergadering:renderVergadering, planning:renderPlanning, home:renderHome, checkin:renderCheckin, meer:renderMeer, team:renderTeam, historie:renderHistorie, ziektes:renderZiektes, roosters:renderRoosters, quiz:renderQuiz, gegevens:renderGegevens };
+const routes = { gebed:renderGebed, gedrag:renderSmileys, smileys:renderSmileys, kinderen:renderKinderen, punten:renderPunten, import:renderImport, vergadering:renderVergadering, planning:renderPlanning, home:renderHome, checkin:renderCheckin, meer:renderMeer, team:renderTeam, historie:renderHistorie, ziektes:renderZiektes, roosters:renderRoosters, quiz:renderQuiz, gegevens:renderGegevens, collecte:renderCollecte };
 function router(){
   const [r, sub] = location.hash.replace(/^#\/?/, '').split('/');
   state.meetingId = sub || null;
@@ -2319,10 +2333,11 @@ function renderMeer(){
     ['Kinderen', [
       ['kinderen','Kinderen beheren','user',C.brand],
       ['historie','Historie','chart',C.teal]]],
-    ...(isAdmin() ? [['Beheer', [['gegevens','Back-ups','download',C.gray]]]] : []),
+    ...(isAdmin() ? [['Beheer', [['collecte','Collecte','coin',C.green], ['gegevens','Back-ups','download',C.gray]]]] : []),
   ];
   const extra = r => {
     if (r === 'planning'){ const need = planNeed(); return need.length ? `<i class="row-dot"></i><span class="pf-val need-val">Vervanger nodig</span>` : ''; }
+    if (r === 'collecte' && checkinsOn(kkDay()).length && !collecteOn(kkDay())) return `<span class="pf-val need-val">Invullen</span>`;
     if (r === 'gegevens' && backupDue()) return `<i class="row-dot"></i><span class="pf-val need-val">Nu maken</span>`;
     return '';
   };
@@ -2360,6 +2375,115 @@ function renderGegevens(){
         <span class="row-main"><b>Demokinderen weghalen</b><span class="muted">${db.kids.filter(isDemoKid).length} verzonnen kinderen; jouw eigen kinderen blijven staan</span></span></button>` : ''}
     </div>
     <input type="file" id="backup-file" accept=".json,application/json" hidden data-change="backupFile">  </div>`;
+}
+
+/* =====================================================================
+   COLLECTE (alleen beheerders; database: supabase/geld.sql, tabel geld)
+   Per zondag het bedrag (kind 'collecte'), overzicht per periode van 7 weken met "Delen met penningmeester" en
+   "Afgedragen" (kind 'afgedragen', ref = periode-id), en een spaardoel (kind 'doel': title, target, amount = al gespaard
+   bij de start, date = start; telt alle collectes vanaf die datum op; done = bereikt).
+   ===================================================================== */
+const eur = n => '€ ' + (+n || 0).toLocaleString('nl-NL', { minimumFractionDigits:2, maximumFractionDigits:2 });
+const parseEur = v => { const t = String(v || '').replace(/[€\s]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'); return t && isFinite(+t) && +t >= 0 ? Math.round(+t * 100) / 100 : null; };
+const collectes = () => (db.geld || []).filter(g => g.kind === 'collecte').sort((a, b) => a.date.localeCompare(b.date));
+const collecteOn = d => collectes().find(g => g.date === d);
+const sumEur = list => Math.round(list.reduce((t, g) => t + (+g.amount || 0), 0) * 100) / 100;
+const goals = () => (db.geld || []).filter(g => g.kind === 'doel').sort((a, b) => a.date.localeCompare(b.date));
+const activeGoal = () => goals().filter(g => !g.done).pop();
+const goalSaved = g => Math.round(((+g.amount || 0) + sumEur(collectes().filter(c => c.date >= g.date))) * 100) / 100;
+const paidOf = key => (db.geld || []).find(g => g.kind === 'afgedragen' && g.ref === key);
+/* Collectes per periode (nieuwste eerst); zonder periode → per maand */
+function collecteGroups(){
+  const out = {};
+  collectes().forEach(c => {
+    const w = weekInfo(c.date), key = w ? w.p.id : 'm-' + c.date.slice(0, 7);
+    (out[key] ||= { key, title:w ? 'Periode ' + periodLabel(w.p) : fmtDate(c.date.slice(0, 7) + '-01', { month:'long', year:'numeric' }), list:[] }).list.push(c);
+  });
+  return Object.values(out).sort((a, b) => b.list[0].date.localeCompare(a.list[0].date));
+}
+const collecteOpen = () => sumEur(collecteGroups().filter(g => !paidOf(g.key)).flatMap(g => g.list));
+function collecteText(g){
+  const short = d => fmtDate(d, { day:'numeric', month:'short' });
+  return `Collecte kinderkerk – ${g.title}\n${short(g.list[0].date)} t/m ${short(g.list[g.list.length - 1].date)}\n\n`
+    + g.list.map(c => `${short(c.date)}: ${eur(c.amount)}`).join('\n') + `\n\nTotaal: ${eur(sumEur(g.list))}`;
+}
+function renderCollecte(){
+  if (!isAdmin()){ location.hash = '#/meer'; return; }
+  const D = kkDay(), cur = collecteOn(D), goal = activeGoal(), groups = collecteGroups(), open = collecteOpen();
+  const shown = state.colOld ? groups : groups.slice(0, 3);
+  const goalCard = goal ? (() => { const have = goalSaved(goal), pct = Math.min(100, goal.target ? have / goal.target * 100 : 0);
+      return `<button class="card goal-card" data-action="goalEdit" data-id="${goal.id}">
+        <b class="goal-title">${esc(goal.title)}</b>
+        <span class="goal-bar"><i style="width:${pct.toFixed(1)}%"></i></span>
+        <span class="goal-num"><b>${eur(have)}</b> van ${eur(goal.target)}${have >= goal.target ? ' 🎉' : ''}</span></button>`; })()
+    : `<button class="btn btn-outline btn-block" data-action="goalEdit" data-id="">${icon('plus')} Spaardoel</button>`;
+  const done = goals().filter(g => g.done).reverse();
+  app.innerHTML = `
+  <div class="page">
+    <a class="textlink" href="#/meer" style="margin-bottom:12px">← Meer</a>
+    <div class="page-head"><h1>Collecte</h1></div>
+    ${infoTip('Alleen beheerders zien dit. Vul na elke kinderkerk in wat er in de collecte zat. Aan het eind van een periode tik je op <b>Delen</b> om het overzicht naar de penningmeester te sturen (bijv. via WhatsApp), en daarna op <b>Afgedragen</b>. Het spaardoel telt de collectes vanaf de startdatum op.')}
+    <div class="card" style="padding:16px">
+      <label class="field" style="margin:0"><span>Collecte ${dayLabel(D)}</span>
+        <div class="col-row"><input id="col-amt" inputmode="decimal" placeholder="€ 0,00" value="${cur ? String(cur.amount.toFixed(2)).replace('.', ',') : ''}" autocomplete="off">
+        <button class="btn btn-primary" data-action="colSave" data-date="${D}">${cur ? 'Aanpassen' : 'Opslaan'}</button></div></label>
+      ${cur ? `<span class="muted" style="font-size:13px">✓ Ingevuld: ${eur(cur.amount)}</span>` : ''}
+      ${open ? `<div class="col-open">Nog af te dragen: <b>${eur(open)}</b></div>` : ''}
+    </div>
+    <h3 class="pf-gt">Spaardoel</h3>
+    ${goalCard}
+    ${done.length ? `<p class="muted" style="font-size:13px;margin:8px 4px 0">Eerder: ${done.map(g => `<button class="textlink" style="display:inline;font-size:13px" data-action="goalEdit" data-id="${g.id}">${esc(g.title)} ✓</button>`).join(', ')}</p>` : ''}
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:22px"><h3 class="pf-gt" style="margin:0">Per periode</h3>
+      <button class="textlink" data-action="colEdit" data-date="">${icon('plus')} Andere zondag</button></div>
+    ${groups.length ? shown.map(g => { const paid = paidOf(g.key);
+      return `<div class="card list col-period">
+        <div class="col-head"><b>${esc(g.title)}</b><b>${eur(sumEur(g.list))}</b></div>
+        ${g.list.map(c => `<button class="row" data-action="colEdit" data-date="${c.date}"><span class="row-main"><b>${fmtDate(c.date, { weekday:'short', day:'numeric', month:'short' })}</b></span><span>${eur(c.amount)}</span>${icon('chev','chev')}</button>`).join('')}
+        <div class="col-foot">${paid
+          ? `<span class="badge ok">${icon('check')} Afgedragen ${fmtDate(paid.date, { day:'numeric', month:'short' })}</span><button class="textlink" style="font-size:13px" data-action="colUnpaid" data-id="${g.key}">Ongedaan maken</button>`
+          : `<button class="btn btn-outline sm" data-action="colShare" data-id="${g.key}">${icon('share')} Delen</button><button class="btn btn-primary sm" data-action="colPaid" data-id="${g.key}">${icon('check')} Afgedragen</button>`}</div>
+      </div>`; }).join('') : '<div class="card empty">Nog geen collectes ingevuld.</div>'}
+    ${groups.length > 3 ? `<button class="textlink" style="margin:6px auto 0" data-action="colOld">${state.colOld ? 'Minder tonen' : 'Ouder tonen'}</button>` : ''}
+  </div>`;
+}
+function openColEdit(date){
+  const c = date ? collecteOn(date) : null;
+  openModal(`
+    <div class="modal-head"><div><h2>Collecte</h2><span class="muted">${date ? fmtDate(date, { weekday:'long', day:'numeric', month:'long' }) : 'Kies de zondag'}</span></div>
+      <button class="icon-btn" data-action="closeModal">${icon('x')}</button></div>
+    <div class="modal-body">
+      ${date ? '' : `<label class="field"><span>Datum</span><input type="date" id="ce-date" value="${kkDay()}"></label>`}
+      <label class="field"><span>Bedrag</span><input id="ce-amt" inputmode="decimal" placeholder="€ 0,00" value="${c ? String(c.amount.toFixed(2)).replace('.', ',') : ''}" autocomplete="off"></label>
+    </div>
+    <div class="modal-foot">
+      ${c ? `<button class="btn btn-danger" data-action="colDel" data-date="${date}">${icon('trash')} Weghalen</button>` : ''}
+      <button class="btn btn-primary" data-action="colEditSave" data-date="${date || ''}">Opslaan</button>
+    </div>`);
+  setTimeout(() => $('#ce-amt')?.focus(), 50);
+}
+function openGoalEdit(id){
+  const g = goals().find(x => x.id === id) || { title:'', target:null, amount:0, date:kkDay(), done:false };
+  openModal(`
+    <div class="modal-head"><div><h2>${id ? 'Spaardoel' : 'Nieuw spaardoel'}</h2><span class="muted">Bijvoorbeeld voor een babykerk of iets voor onze kinderkerk</span></div>
+      <button class="icon-btn" data-action="closeModal">${icon('x')}</button></div>
+    <div class="modal-body">
+      <label class="field"><span>Waarvoor sparen we?</span><input id="gd-title" value="${esc(g.title)}" autocomplete="off"></label>
+      <label class="field"><span>Doelbedrag</span><input id="gd-target" inputmode="decimal" placeholder="€ 0,00" value="${g.target != null ? String(g.target).replace('.', ',') : ''}" autocomplete="off"></label>
+      <label class="field"><span>Sparen vanaf</span><input type="date" id="gd-date" value="${g.date}"></label>
+      <label class="field"><span>Al gespaard bij de start (mag leeg)</span><input id="gd-amount" inputmode="decimal" placeholder="€ 0,00" value="${g.amount ? String(g.amount).replace('.', ',') : ''}" autocomplete="off"></label>
+      ${id ? `<p class="muted" style="font-size:14px;margin:4px 0 0">Nu gespaard: <b>${eur(goalSaved(g))}</b>${g.done ? ' · bereikt ✓' : ''}</p>` : ''}
+    </div>
+    <div class="modal-foot">
+      ${id ? `<button class="btn btn-danger" data-action="goalDel" data-id="${id}">${icon('trash')}</button>` : ''}
+      ${id && !g.done ? `<button class="btn btn-outline" data-action="goalDone" data-id="${id}">🎉 Bereikt</button>` : ''}
+      <button class="btn btn-primary" data-action="goalSave" data-id="${id || ''}">Opslaan</button>
+    </div>`);
+}
+function setCollecte(date, amount){
+  const c = collecteOn(date);
+  if (c){ c.amount = amount; upd('geld', { id:c.id, amount }); }
+  else { const row = { id:newId(), kind:'collecte', date, amount, target:null, title:'', ref:null, done:false, author:me().name }; db.geld.push(row); put('geld', row); }
+  save(); render(); toast('Collecte opgeslagen: ' + eur(amount));
 }
 
 /* ---------- Groep nakijken ----------
@@ -3392,6 +3516,60 @@ const actions = {
     const text = terugblikText(p);
     if (navigator.share){ try { await navigator.share({ title:'Terugblik kinderkerk', text }); return; } catch(e){ if (e.name === 'AbortError') return; } }
     try { await navigator.clipboard.writeText(text); toast('Terugblik gekopieerd'); } catch(e){ toast('Kopiëren lukte niet'); }
+  },
+  colSave: d => {
+    if (!isAdmin()) return;
+    const v = parseEur($('#col-amt').value);
+    if (v === null){ toast('Vul een bedrag in, bijv. 12,50'); $('#col-amt').focus(); return; }
+    setCollecte(d.date, v);
+  },
+  colEdit: d => { if (isAdmin()) openColEdit(d.date); },
+  colEditSave: d => {
+    if (!isAdmin()) return;
+    const date = d.date || $('#ce-date')?.value, v = parseEur($('#ce-amt').value);
+    if (!date){ $('#ce-date')?.focus(); return; }
+    if (v === null){ toast('Vul een bedrag in, bijv. 12,50'); $('#ce-amt').focus(); return; }
+    closeModal(); setCollecte(date, v);
+  },
+  colDel: d => {
+    const c = collecteOn(d.date); if (!isAdmin() || !c || !confirm('Deze collecte weghalen?')) return;
+    db.geld = db.geld.filter(x => x.id !== c.id); drop('geld', { id:c.id }); save(); closeModal(); render();
+  },
+  colOld: () => { state.colOld = !state.colOld; render(); },
+  colShare: async d => {
+    const g = collecteGroups().find(x => x.key === d.id); if (!g) return;
+    const text = collecteText(g);
+    if (navigator.share){ try { await navigator.share({ title:'Collecte kinderkerk', text }); return; } catch(e){ if (e.name === 'AbortError') return; } }
+    try { await navigator.clipboard.writeText(text); toast('Overzicht gekopieerd'); } catch(e){ prompt('Kopieer dit overzicht:', text); }
+  },
+  colPaid: d => {
+    const g = collecteGroups().find(x => x.key === d.id); if (!isAdmin() || !g || paidOf(g.key)) return;
+    if (!confirm(`${g.title}: ${eur(sumEur(g.list))} afgedragen aan de penningmeester?`)) return;
+    const row = { id:newId(), kind:'afgedragen', date:todayISO(), amount:sumEur(g.list), target:null, title:g.title, ref:g.key, done:true, author:me().name };
+    db.geld.push(row); put('geld', row); save(); render(); toast('Afgedragen ✓');
+  },
+  colUnpaid: d => {
+    const p = paidOf(d.id); if (!isAdmin() || !p || !confirm('Afgedragen ongedaan maken?')) return;
+    db.geld = db.geld.filter(x => x.id !== p.id); drop('geld', { id:p.id }); save(); render();
+  },
+  goalEdit: d => { if (isAdmin()) openGoalEdit(d.id); },
+  goalSave: d => {
+    if (!isAdmin()) return;
+    const title = $('#gd-title').value.trim(), target = parseEur($('#gd-target').value), date = $('#gd-date').value || kkDay(), amount = parseEur($('#gd-amount').value) || 0;
+    if (!title){ $('#gd-title').focus(); return; }
+    if (!target){ toast('Vul een doelbedrag in'); $('#gd-target').focus(); return; }
+    const g = goals().find(x => x.id === d.id);
+    if (g){ Object.assign(g, { title, target, date, amount }); upd('geld', { id:g.id, title, target, date, amount }); }
+    else { const row = { id:newId(), kind:'doel', date, amount, target, title, ref:null, done:false, author:me().name }; db.geld.push(row); put('geld', row); }
+    save(); closeModal(); render(); toast('Spaardoel opgeslagen');
+  },
+  goalDone: d => {
+    const g = goals().find(x => x.id === d.id); if (!isAdmin() || !g) return;
+    g.done = true; upd('geld', { id:g.id, done:true }); save(); closeModal(); render(); toast('Doel bereikt 🎉');
+  },
+  goalDel: d => {
+    const g = goals().find(x => x.id === d.id); if (!isAdmin() || !g || !confirm(`Spaardoel "${g.title}" weghalen? De collectes zelf blijven staan.`)) return;
+    db.geld = db.geld.filter(x => x.id !== g.id); drop('geld', { id:g.id }); save(); closeModal(); render();
   },
   ciTab: d => { state.ciTab = d.id; render(); },
   smTab: d => { state.smTab = d.id; render(); },

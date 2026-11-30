@@ -2,6 +2,7 @@
 -- Automatische back-ups: elke zondagavond een kopie van alle gegevens in de tabel backups.
 -- De laatste 12 blijven bewaard (ongeveer 3 maanden). Alleen beheerders kunnen ze zien en downloaden
 -- (in de app: Meer → Gegevens → Automatische back-ups). Draai dit ná schema.sql; opnieuw draaien kan geen kwaad.
+-- Let op: geld.sql (collecte) voegt de tabel geld aan de back-up toe. Draai je dit bestand opnieuw, draai dan daarna ook geld.sql opnieuw.
 -- =====================================================================
 create table if not exists public.backups (
   id       bigint generated always as identity primary key,
