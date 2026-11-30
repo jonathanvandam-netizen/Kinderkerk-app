@@ -238,7 +238,8 @@ beheerders (het script gebruikt die link) en geen knop "Nieuwe link maken" meer,
 Collecte (versie 91, `#/collecte`, Meer → Beheer, alleen beheerders; in Meer "Invullen" rechts als `kkDay()` check-ins heeft maar nog
 geen collecte): bedrag per zondag (`collecteOn`, invoer met komma, `parseEur`/`eur`), "Nog af te dragen", spaardoel (`activeGoal`, balk;
 telt collectes vanaf startdatum + "al gespaard bij de start"; "Bereikt" → bij "Eerder"; doelen zijn bijv. voor babykerken of eigen
-kinderkerk) en per periode (`collecteGroups`, via `weekInfo`; zonder periode per maand) de knop Afgedragen (versie 92: geen Delen, afdragen
+kinderkerk; versie 93: ideeën als knopjes in het venster Nieuw spaardoel, `GOAL_IDEAS`, met de babykerken Zutphen, Leiden, Curaçao,
+Nijmegen, Zaandam en Ljubljana) en per periode (`collecteGroups`, via `weekInfo`; zonder periode per maand) de knop Afgedragen (versie 92: geen Delen, afdragen
 gaat persoonlijk). Tabel `geld` (kind collecte/doel/afgedragen, RLS alleen `is_admin()`, `supabase/geld.sql`, installeren.html
 stap 11; geld.sql zet `geld` ook in `make_backup`). Lokaal `db.geld`. Getest op lokale Postgres (leiding ziet/wijzigt niets) en Playwright.
 Later waarschijnlijk een eigen kinderkerkrekening.

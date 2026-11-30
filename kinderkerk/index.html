@@ -325,6 +325,7 @@ table.t.pt-table th,table.t.pt-table td{padding:10px 4px}table.t.pt-table th{tex
 .agenda textarea.ag-title{min-height:0;border:0;border-radius:6px;padding:4px 2px;background:transparent;line-height:1.3}
 .agenda textarea.ag-title:focus{box-shadow:none;background:var(--input)}
 .agenda textarea{width:100%;font:inherit;border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--input);color:var(--text);resize:none;min-height:84px;outline:0;display:block}
+.goal-ideas{display:flex;flex-direction:column;gap:6px;margin:-4px 0 14px}.goal-ideas>.muted{font-size:13px;margin-top:4px}.goal-ideas .chips{margin:0;gap:6px}.goal-ideas .chip{font-size:14px;padding:6px 12px;min-height:0}
 .col-row{display:flex;gap:8px;margin-top:6px}.col-row input{flex:1;min-width:0}
 .col-open{margin-top:12px;padding-top:12px;border-top:1px solid var(--border);font-size:15px}
 .goal-card{display:flex;flex-direction:column;gap:6px;width:100%;text-align:left;padding:16px;font:inherit;color:inherit;cursor:pointer}
@@ -600,7 +601,7 @@ table.t tr.click:hover td{background:var(--surface-2)}
    Later vervangen we de "db"-laag door een echte database.
    ===================================================================== */
 
-const APP_VERSION = '2026-11-30 · 92';
+const APP_VERSION = '2026-11-30 · 93';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -2456,13 +2457,22 @@ function openColEdit(date){
     </div>`);
   setTimeout(() => $('#ce-amt')?.focus(), 50);
 }
+/* Ideeën voor een spaardoel (de babykerken van De Deur + andere suggesties) */
+const GOAL_IDEAS = [
+  ['Babykerken', ['Babykerk Zutphen','Babykerk Leiden','Babykerk Curaçao','Babykerk Nijmegen','Babykerk Zaandam','Babykerk Ljubljana (Slovenië)']],
+  ['Kinderen ver weg', ['Kinderbijbels voor kinderen zonder Bijbel','Een kind sponsoren','Kinderwerk van een zendeling']],
+  ['Dichtbij', ['Schoenendozen vullen','Cadeautjes voor kinderen bij de voedselbank']],
+  ['Onze kinderkerk', ['Nieuwe knutselspullen','Iets voor de onderbouw','Uitje of feest voor de kinderen']],
+];
 function openGoalEdit(id){
   const g = goals().find(x => x.id === id) || { title:'', target:null, amount:0, date:kkDay(), done:false };
   openModal(`
     <div class="modal-head"><div><h2>${id ? 'Spaardoel' : 'Nieuw spaardoel'}</h2><span class="muted">Bijvoorbeeld voor een babykerk of iets voor onze kinderkerk</span></div>
       <button class="icon-btn" data-action="closeModal">${icon('x')}</button></div>
     <div class="modal-body">
-      <label class="field"><span>Waarvoor sparen we?</span><input id="gd-title" value="${esc(g.title)}" autocomplete="off"></label>
+      <label class="field"><span>Waarvoor sparen we?</span><input id="gd-title" value="${esc(g.title)}" autocomplete="off" placeholder="Kies hieronder of typ zelf"></label>
+      ${id ? '' : `<div class="goal-ideas">${GOAL_IDEAS.map(([h, list]) => `<span class="muted">${h}</span><div class="chips">${list.map(t => `<button type="button" class="chip" data-action="goalIdea" data-id="${esc(t)}">${esc(t)}</button>`).join('')}</div>`).join('')}
+        <span class="muted" style="font-size:13px">Tip: laat de kinderen kiezen uit 2 of 3 doelen, en begin met een klein doel van een paar weken.</span></div>`}
       <label class="field"><span>Doelbedrag</span><input id="gd-target" inputmode="decimal" placeholder="€ 0,00" value="${g.target != null ? String(g.target).replace('.', ',') : ''}" autocomplete="off"></label>
       <label class="field"><span>Sparen vanaf</span><input type="date" id="gd-date" value="${g.date}"></label>
       <label class="field"><span>Al gespaard bij de start (mag leeg)</span><input id="gd-amount" inputmode="decimal" placeholder="€ 0,00" value="${g.amount ? String(g.amount).replace('.', ',') : ''}" autocomplete="off"></label>
@@ -3542,6 +3552,7 @@ const actions = {
     db.geld = db.geld.filter(x => x.id !== p.id); drop('geld', { id:p.id }); save(); render();
   },
   goalEdit: d => { if (isAdmin()) openGoalEdit(d.id); },
+  goalIdea: d => { const el = $('#gd-title'); if (!el) return; el.value = d.id; document.querySelectorAll('.goal-ideas .chip').forEach(c => c.classList.toggle('on', c.dataset.id === d.id)); $('#gd-target').focus(); },
   goalSave: d => {
     if (!isAdmin()) return;
     const title = $('#gd-title').value.trim(), target = parseEur($('#gd-target').value), date = $('#gd-date').value || kkDay(), amount = parseEur($('#gd-amount').value) || 0;
