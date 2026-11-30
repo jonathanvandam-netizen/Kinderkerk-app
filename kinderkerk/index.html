@@ -601,7 +601,7 @@ table.t tr.click:hover td{background:var(--surface-2)}
    Later vervangen we de "db"-laag door een echte database.
    ===================================================================== */
 
-const APP_VERSION = '2026-11-30 · 93';
+const APP_VERSION = '2026-11-30 · 94';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -1192,6 +1192,14 @@ const me = () => leaderById(db.session) || { name:'', group:'', role:'leiding' }
 const isAdmin = () => me().role === 'beheerder';
 const canPlan = () => isAdmin() || me().role === 'planner';   // planner: mag de planning aanpassen (leiding, thema's, periodes, gouden week)
 const ROLE_LABEL = { beheerder:'Beheerder', planner:'Planner', leiding:'Leiding' };
+/* Groep waarmee Check-in en Gedrag openen: waar je die zondag volgens de planning leiding geeft (bijv. even invallen
+   bij de andere groep), anders je groep uit het Team. */
+function myGroupNow(){
+  const s = sundayOf(kkDay()), id = db.session, team = me().group;
+  const planned = ['onder','boven'].filter(g => (s[g] || []).includes(id));
+  if (planned.length === 1) return planned[0];
+  return GROUPS[team] ? team : planned[0] || 'alles';
+}
 const checkinsOn = d => db.checkins.filter(c => c.date === d && kidById(c.kidId));
 const checkinFor = (kidId, d) => db.checkins.find(c => c.kidId === kidId && c.date === d);
 /* Leiding is er als die op de planning staat (automatisch), of als die extra is ingecheckt */
@@ -1888,7 +1896,7 @@ function openWhoIsIn(){
    ===================================================================== */
 function renderCheckin(){
   const T = kkDay();
-  if (!state.ciTab) state.ciTab = GROUPS[me().group] ? me().group : 'alles';   // standaard je eigen groep (uit het Team)
+  if (!state.ciTab) state.ciTab = myGroupNow();   // je groep volgens de planning van die zondag, anders uit het Team
   const tabs = [['alles','Alles'],['onder','Onderbouw'],['boven','Bovenbouw'],['bezoeker','Bezoekers']];
   const countIn = grp => checkinsOn(T).filter(c => grp === 'alles' || kidById(c.kidId).group === grp).length;
   app.innerHTML = `
@@ -1968,7 +1976,7 @@ const warnBadge = w => w ? `<span class="wb ${w === 3 ? 'w3' : ''}">⚠️ ${w}<
 const infoTip = html => `<details class="info-tip"><summary>${icon('info')} Uitleg</summary><div>${html}</div></details>`;
 function renderSmileys(){
   const T = kkDay();
-  if (!state.smTab) state.smTab = GROUPS[me().group] ? me().group : 'alles';
+  if (!state.smTab) state.smTab = myGroupNow();
   const inTab = k => isActive(k) && (state.smTab === 'alles' || k.group === state.smTab);
   const here = db.kids.filter(k => inTab(k) && checkinFor(k.id, T));
   const others = db.kids.filter(k => inTab(k) && !checkinFor(k.id, T)).sort(byName);

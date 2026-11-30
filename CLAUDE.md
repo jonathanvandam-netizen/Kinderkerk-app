@@ -100,7 +100,7 @@ als aanwezig (`leaderPlanned`), extra leiding check je in (`leaderExtra`, tabel 
 leiding en sheets van deze zondag; iPad vanaf 760px twee kolommen), check-in per kind (Bijbel/Werkblad/Geld,
 Bijbeltekst alleen bovenbouw, gebedsverlangens, wc-hint, standaard alleen kinderen van de laatste 60 dagen; onder de naam alleen iets als het opvalt (`ciNote`: "Nog niet geweest",
 "N weken niet geweest" vanaf 3 weken, 🎂 jarig; versie 85); volgorde = wie de
-laatste 12 weken het vaakst kwam bovenaan, gelijk = op naam; ingecheckte kinderen blijven op hun plek; Check-in opent op je eigen groep uit het Team (`state.ciTab`, net als Gedrag), zoeken gaat
+laatste 12 weken het vaakst kwam bovenaan, gelijk = op naam; ingecheckte kinderen blijven op hun plek; Check-in opent op de groep waar je die zondag volgens de planning leiding geeft, anders je eigen groep uit het Team (`myGroupNow`, versie 94, bijv. Jamilla die invalt bij onderbouw; `state.ciTab`, net als Gedrag), zoeken gaat
 wel door alle groepen; na het inchecken van een nieuw kind is het zoekveld leeg en klaar om de volgende naam te typen),
 leiding check-in, team + uitnodigingen, historie (grafiek + per kind "Periode" = N van M kinderkerkdagen in de huidige periode van 7 weken (nog geen dag → vorige periode),
 ✓ "Vaak" = minstens de helft (versie 84, eerst "8 weken"); tik op een staaf = wie er die dag was, beheerder kan een foute dag weghalen: `histDay`/`histDayDel`), Sheets (alleen bovenbouw, zie hieronder), kinderziektes (beheerder kan aanpassen). Het rooster "Bidden bovenbouw" is weg (op
